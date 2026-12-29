@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/responsive.css">
   <link rel="stylesheet" href="css/animation.css">
+  <script src="js/api-config.js"></script>
 </head>
 <body>
 
@@ -106,7 +107,7 @@
           <div class="bg-white p-4 p-md-5 rounded-4 shadow-lg border border-light">
             <h3 class="font-weight-bold text-dark mb-4"><i class="fas fa-paper-plane text-success me-2"></i> Kirim Pesan / Pertanyaan</h3>
             
-            <form id="contactForm" onsubmit="event.preventDefault(); alert('Terima kasih! Pesan Anda telah terkirim. Tim kami akan merespon dalam waktu 1x24 jam.'); this.reset();">
+            <form id="contactForm">
               <div class="row">
                 <div class="col-md-6 mb-3">
                   <label class="form-label font-weight-bold">Nama Lengkap *</label>
@@ -202,5 +203,19 @@
   <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
   <script src="js/script.js?v=2.0"></script>
   <script src="js/navbar.js?v=2.0"></script>
-</body>
+<script>
+document.getElementById('contactForm').onsubmit=async function(e){
+  e.preventDefault();
+  const [name,email,subject,message]=Array.from(this.querySelectorAll('input,textarea'),x=>x.value);
+  const button=this.querySelector('button');
+  button.disabled=true;
+  try{
+    const res=await fetch(window.API_BASE_URL+'/api/bookings/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,email,subject,message})});
+    const data=await res.json();
+    if(!res.ok||!data.ok)throw Error(data.message||'Pengiriman gagal.');
+    this.reset();alert('Pesan diterima tim Adventure Travel.');
+  }catch(err){alert('Pesan belum terkonfirmasi. '+err.message)}
+  finally{button.disabled=false}
+};
+</script></body>
 </html>

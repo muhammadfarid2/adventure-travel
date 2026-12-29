@@ -36,7 +36,7 @@ Pastikan file `.env` berisi variabel koneksi PostgreSQL Anda:
 ```env
 PORT=5000
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/adventure_travel
-JWT_SECRET=adventure_travel_secret_key_2026_id
+JWT_SECRET=<rahasia-acak-unik>
 NODE_ENV=production
 FRONTEND_URL=*
 ```
@@ -75,7 +75,7 @@ Buka browser dan buka:
 5. Pada bagian **Environment Variables**, tambahkan:
    - `DATABASE_URL`: *(String koneksi PostgreSQL dari Langkah 1)*
    - `NODE_ENV`: `production`
-   - `JWT_SECRET`: `adventure_travel_secret_key_2026_id`
+   - `JWT_SECRET`: `<rahasia-acak-unik>`
 6. Klik **Create Web Service**. Setelah build selesai, Anda akan mendapatkan URL backend seperti `https://adventure-travel-backend.onrender.com`.
 
 ### Langkah 3: Eksekusi Seeding PostgreSQL Cloud
@@ -93,6 +93,16 @@ DATABASE_URL="postgres://postgres:[PASSWORD]@[HOST]:5432/postgres?sslmode=requir
 
 ## 🔐 Kredensial Pengguna & Admin
 
-- **Default Main Admin**: `admin@adventuretravel.id` / Password: `admin123`
+- **Default Main Admin**: `admin@adventuretravel.id` menggunakan `ADMIN_PASSWORD`
 - **Pelanggan / User**: Lakukan Pendaftaran Akun Baru secara mandiri dari tombol **Login / Register** di website.
 
+
+## Jadwal dan pembayaran
+
+Gunakan Node 20+ dan PostgreSQL. Isi JWT_SECRET dengan nilai acak unik dan ADMIN_PASSWORD dengan kata sandi baru sebelum menjalankan npm start. Server menyinkronkan tabel dan kata sandi admin@adventuretravel.id saat startup. Hindari npm run seed pada data aktif karena perintah tersebut membuat ulang tabel.
+
+Masuk sebagai admin, buka **Jadwal, tiket & pesan**, lalu terbitkan jadwal untuk destinasi yang tersedia. Pesanan baru terhubung dengan akun yang sedang masuk. Pesanan lama tetap ada di admin. Pesanan pending menahan kursi sampai dibatalkan atau status pembayaran diperbarui. Konfirmasi lunas manual hanya setelah dana diterima.
+
+Untuk Midtrans Snap, isi MIDTRANS_SERVER_KEY sandbox dan biarkan MIDTRANS_PRODUCTION=false. Atur Finish URL ke /trip.html dan Payment Notification URL ke /api/bookings/notify dengan domain HTTPS situs. Gunakan tombol Periksa pembayaran untuk memeriksa ulang. Tiket terbit saat settlement. Uji sandbox sebelum menggunakan kunci produksi dan MIDTRANS_PRODUCTION=true.
+
+Jalankan node backend/booking.test.js untuk pengujian terisolasi dengan SQLite dan respons pembayaran simulasi.

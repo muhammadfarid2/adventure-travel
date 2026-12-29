@@ -4,6 +4,12 @@
 
 // Global User Auth Helpers
 function getLoggedInUser() {
+  const token=localStorage.getItem('adventure_token');
+  if (!token || token.startsWith('mock')) return null;
+  try {
+    const payload=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
+    if (payload.exp && payload.exp*1000<=Date.now()) return null;
+  } catch { return null; }
   const data = localStorage.getItem('adventure_user');
   if (data) {
     try { return JSON.parse(data); } catch (e) {}
@@ -42,7 +48,7 @@ function updateNavbarAuthUI() {
         <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-3 mt-2">
           <li><div class="dropdown-header text-muted small">Halo, <strong>${user.name}</strong> (${user.role.toUpperCase()})</div></li>
           <li><hr class="dropdown-divider"></li>
-          <li><a class="dropdown-item" href="booking.html"><i class="fas fa-compass me-2 text-success"></i> Pesan Trip Baru</a></li>
+          <li><a class="dropdown-item" href="trip.html">Pesanan Saya &amp; Tiket</a></li><li><a class="dropdown-item" href="booking.html"><i class="fas fa-compass me-2 text-success"></i> Pesan Trip Baru</a></li>
           ${adminLink}
           <li><hr class="dropdown-divider"></li>
           <li><button class="dropdown-item text-danger font-weight-bold" onclick="logoutUser()"><i class="fas fa-sign-out-alt me-2"></i> Keluar / Logout</button></li>

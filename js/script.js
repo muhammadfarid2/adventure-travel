@@ -512,61 +512,7 @@ async function renderDestinations(category = 'All', searchQuery = '') {
   });
 }
 
-// Open Detail Modal
 function openDestinationModal(id) {
-  const item = (window.dummyDestinations || []).find(d => d.id === id || d._id === id);
-  if (!item) return;
-
-  const modalHtml = `
-    <div class="modal fade" id="destDetailModal" tabindex="-1">
-      <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content" style="border-radius: 20px; overflow: hidden; border: none;">
-          <div class="position-relative">
-            <img src="${item.image}" style="width:100%; height: 320px; object-fit: cover;" alt="${item.name}">
-            <button type="button" class="lightbox-close-btn" data-bs-dismiss="modal" aria-label="Close" title="Tutup">
-              <i class="fas fa-times"></i>
-            </button>
-            <div class="position-absolute bottom-0 start-0 p-4 text-white" style="background: linear-gradient(to top, rgba(0,0,0,0.8), transparent); width: 100%;">
-              <span class="badge bg-warning text-dark font-weight-bold mb-2">${item.category}</span>
-              <h2 class="mb-0 text-white font-weight-bold">${item.name}</h2>
-              <div><i class="fas fa-map-marker-alt me-2 text-danger"></i>${item.location}</div>
-            </div>
-          </div>
-          <div class="modal-body p-4">
-            <div class="row mb-3">
-              <div class="col-6"><strong>Harga Paket:</strong> <span class="text-success font-weight-bold fs-5">${formatIDR(item.price)}</span> / org</div>
-              <div class="col-6 text-end"><strong>Rating:</strong> <span class="text-warning"><i class="fas fa-star"></i> ${item.rating}</span></div>
-            </div>
-            <p class="text-muted fs-6 mb-4">${item.description}</p>
-            <div class="p-3 bg-light rounded mb-4">
-              <div class="row text-center fs-6">
-                <div class="col-4">
-                  <i class="fas fa-clock fa-2x text-success mb-2"></i>
-                  <div><strong>Durasi:</strong> ${item.duration}</div>
-                </div>
-                <div class="col-4">
-                  <i class="fas fa-shield-alt fa-2x text-success mb-2"></i>
-                  <div><strong>Asuransi:</strong> Tercover</div>
-                </div>
-                <div class="col-4">
-                  <i class="fas fa-user-shield fa-2x text-success mb-2"></i>
-                  <div><strong>Guide:</strong> Profesional</div>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="modal-footer p-3 bg-light">
-            <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">Tutup</button>
-            <a href="booking.html?destination=${encodeURIComponent(item.name)}" class="btn btn-success px-4 font-weight-bold">Pesan Sekarang</a>
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
-
-  document.body.insertAdjacentHTML('beforeend', modalHtml);
-  const modalEl = document.getElementById('destDetailModal');
-  const modal = new bootstrap.Modal(modalEl);
-  modal.show();
-  modalEl.addEventListener('hidden.bs.modal', () => modalEl.remove());
+  const item = window.dummyDestinations.find(d=>String(d.id)===String(id));
+  location.assign(/^[a-z]\d+$/i.test(id) && item ? "booking.html?destination="+encodeURIComponent(item.name) : "trip.html?id="+encodeURIComponent(id));
 }

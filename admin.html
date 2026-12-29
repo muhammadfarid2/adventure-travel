@@ -151,6 +151,7 @@
       }
     }
   </style>
+  <script src="js/api-config.js"></script>
 </head>
 
 <body>
@@ -207,7 +208,7 @@
           <h2 class="font-weight-bold text-dark mb-0">Dashboard Admin</h2>
           <p class="text-muted mb-0">Kelola destinasi wisata, upload gambar dari laptop, pemesanan & user.</p>
         </div>
-        <button id="btnRefreshData" class="btn btn-outline-success font-weight-bold shadow-sm" onclick="loadAllAdminData(true)">
+        <a class="btn btn-success" href="trip.html?admin">Jadwal, tiket &amp; pesan</a> <button id="btnRefreshData" class="btn btn-outline-success font-weight-bold shadow-sm" onclick="loadAllAdminData(true)">
           <i class="fas fa-sync-alt me-1"></i> Refresh Data
         </button>
       </div>
@@ -216,7 +217,7 @@
       <div id="apiStatusAlert" class="alert alert-success d-flex align-items-center shadow-sm mb-4" role="alert">
         <i class="fas fa-database fa-2x me-3 text-success"></i>
         <div>
-          <strong>Status Sistem Backend:</strong> <span id="systemStatusText" class="font-weight-bold text-success">Online (PostgreSQL Active)</span>
+          <strong>Status Sistem Backend:</strong> <span id="systemStatusText" class="font-weight-bold text-success">Memeriksa koneksi...</span>
         </div>
       </div>
 
@@ -294,6 +295,13 @@
             <h3 class="font-weight-bold mb-4 d-flex align-items-center text-dark">
               <i class="fas fa-calendar-check text-success me-3"></i> Data Pemesanan Trip
             </h3>
+            <label for="bookingFilter" class="form-label">Status pesanan</label>
+            <select id="bookingFilter" class="form-select mb-3" style="max-width:320px" onchange="renderAdminBookingsTable()">
+              <option value="">Semua pesanan</option>
+              <option value="Approved">Disetujui</option>
+              <option value="Pending">Menunggu</option>
+              <option value="Cancelled">Dibatalkan</option>
+            </select>
 
             <div class="table-responsive">
               <table class="table table-hover align-middle">
@@ -572,13 +580,15 @@
     </div>
   </div>
 
+  <script src="js/whatsapp.js?v=8"></script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script>
     console.log("Admin JS loaded successfully");
 
-    const API_BASE_URL = window.API_BASE_URL || (window.location.origin.includes('localhost') 
-      ? 'http://localhost:5000' 
-      : 'https://adventure-travel-lovat.vercel.app');
+    const API_BASE_URL = window.API_BASE_URL;
+    function adminFetch(url,options={}){
+      return fetch(url,{...options,headers:{...options.headers,Authorization:'Bearer '+localStorage.adventure_token}});
+    }
 
     function formatIDR(amount) {
       return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(amount || 0);
@@ -593,7 +603,7 @@
     async function fetchUsersData() {
       let users = [];
       try {
-        const res = await fetch(`${API_BASE_URL}/api/users`);
+        const res = await adminFetch(`${API_BASE_URL}/api/users`);
         if (res.ok) {
           users = await res.json();
         }
@@ -660,7 +670,7 @@
       if (!confirm(`Apakah Anda yakin ingin menghapus user ${email}?`)) return;
 
       try {
-        await fetch(`${API_BASE_URL}/api/users/${encodeURIComponent(email)}`, { method: 'DELETE' });
+        await adminFetch(`${API_BASE_URL}/api/users/${encodeURIComponent(email)}`, { method: 'DELETE' });
       } catch (err) {
         console.log("Server API DELETE tidak merespons, menghapus secara lokal...");
       }
@@ -690,10 +700,13 @@
     });
 
     async function fetchBookings() {
+      const indicator = document.getElementById("systemStatusText");
       try {
-        const res = await fetch(`${API_BASE_URL}/api/bookings`);
+        const res = await adminFetch(`${API_BASE_URL}/api/bookings`);
         if (res.ok) {
           const apiBookings = await res.json();
+          indicator.textContent = "Terhubung";
+          indicator.className = "text-success";
           currentBookingsList = apiBookings.map(b => ({
             id: b.id || b._id,
             _id: b._id || b.id,
@@ -716,13 +729,15 @@
       } catch (err) {
         console.error('Error fetching bookings from server:', err);
       }
+      indicator.textContent = "Data pesanan gagal dimuat. Periksa koneksi atau masuk kembali.";
+      indicator.className = "text-danger";
       return currentBookingsList || [];
     }
     const getBookingsData = fetchBookings;
 
     async function fetchDestinations() {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/destinations`);
+        const res = await adminFetch(`${API_BASE_URL}/api/destinations`);
         if (res.ok) {
           currentDestinationsList = await res.json();
           renderAdminDestTable();
@@ -912,12 +927,15 @@
       if (!tbody) return;
       tbody.innerHTML = '';
 
-      currentBookingsList.forEach(b => {
+      const filter = document.getElementById('bookingFilter').value;
+      const visible = currentBookingsList.filter(b => !filter || b.status === filter);
+      if (!visible.length) tbody.innerHTML = '<tr><td colspan="8">Tidak ada pesanan dengan status ini.</td></tr>';
+      visible.forEach(b => {
         const id = b.id || b._id;
         const shortId = String(id).startsWith('BK-') ? id : ('BK-' + String(id).substring(0, 6).toUpperCase());
         let badgeClass = (b.status === 'Approved') ? 'bg-success' : (b.status === 'Cancelled' ? 'bg-danger' : 'bg-warning text-dark');
 
-        const phoneNum = b.phone || b.whatsapp || '089602652710';
+        const phoneNum = b.phone || b.whatsapp || '-';
         const userEmail = b.email || '';
 
         const tr = `
@@ -931,13 +949,14 @@
             <td><i class="fas fa-calendar-alt text-primary me-1"></i> ${b.travelDate || b.tgl_berangkat || '-'}</td>
             <td>${b.participants || 1} Org</td>
             <td class="text-success font-weight-bold">${formatIDR(b.totalPrice || b.total_biaya || 0)}</td>
-            <td><span class="badge ${badgeClass} px-3 py-2 fs-6">${b.status || 'Pending'}</span></td>
+            <td><span class="badge ${badgeClass} px-3 py-2 fs-6">${({Approved:'Disetujui',Pending:'Menunggu',Cancelled:'Dibatalkan'})[b.status] || 'Menunggu'}</span></td>
             <td>
               <div class="action-grid">
                 <button class="btn btn-info text-white" onclick="handleShowDetail('${id}')"><i class="fas fa-eye"></i> Detail</button>
-                <button class="btn btn-success" onclick="handleApproveBooking('${id}')"><i class="fas fa-check"></i> Setujui</button>
-                <button class="btn btn-outline-warning text-dark" onclick="updateBookingStatusItem('${id}', 'Cancelled')"><i class="fas fa-ban"></i> Batal</button>
-                <button class="btn btn-outline-danger" onclick="deleteBookingItem('${id}')"><i class="fas fa-trash"></i></button>
+                ${b.status === "Pending" ? `<button class="btn btn-success" onclick="handleApproveBooking('${id}')"><i class="fas fa-check"></i> Lunas manual</button>
+                <button class="btn btn-outline-primary" onclick="checkOnlinePayment('${id}')">Cek Midtrans</button>
+                <button class="btn btn-outline-warning text-dark" onclick="updateBookingStatusItem('${id}', 'Cancelled')"><i class="fas fa-ban"></i> Batalkan</button>` : ""}
+                ${b.status === "Cancelled" ? `<button class="btn btn-outline-danger" onclick="deleteBookingItem('${id}')"><i class="fas fa-trash"></i> Hapus</button>` : ""}
               </div>
             </td>
           </tr>
@@ -946,89 +965,46 @@
       });
     }
 
-    function getApprovedWaMessage(b) {
-      const totalFormatted = Number(b.totalPrice || b.total_biaya || 0).toLocaleString('id-ID');
-      const noteText = b.catatan || b.notes || '-';
-      const name = b.customerName || b.nama_pemesan || '-';
-      const email = b.email || '-';
-      const phone = b.phone || b.whatsapp || '-';
-      const dest = b.destinationName || b.destinasi || '-';
-      const date = b.travelDate || b.tgl_berangkat || '-';
-      const participants = b.participants || 1;
-      const bookingId = b.id || b._id;
-
-      return `👋 Halo Kak *${name}*!
-
-Kami dari Admin Adventure Travel Indonesia ingin mengonfirmasi pesanan tiket/trip Anda:
-
-🗺 *DETAIL PEMESANAN*
-• ID Booking: ${bookingId}
-• Nama Pemesan: ${name}
-• Email: ${email}
-• No. WhatsApp: ${phone}
-
-🎒 *DETAIL DESTINASI TRIP*
-• Paket Wisata: ${dest}
-• Tgl Berangkat: ${date}
-• Jumlah Peserta: ${participants} Orang
-💵 Total Biaya: Rp${totalFormatted}
-• Status: Approved
-• Catatan Khusus: ${noteText}
-
-💳 *INFORMASI PEMBAYARAN*
-Silakan transfer ke SeaBank:
-• Rekening: 901151723579
-• Atas Nama: Muhammad Alfaridzi
-
-✅ Halo Kak, pesanan Anda telah kami verifikasi. Silakan balas pesan ini untuk informasi pembayaran & instruksi keberangkatan selanjutnya. Terima kasih! ✨`;
-    }
-
-    async function handleApproveBooking(id) {
-      let booking = getBookingById(id);
-      if (!booking) return;
-
-      booking.status = 'Approved';
-      saveBookingsData(currentBookingsList);
-      
-      if (typeof updateAdminStats === 'function') updateAdminStats();
-      if (typeof renderAdminBookingsTable === 'function') renderAdminBookingsTable();
-
+    async function checkOnlinePayment(id) {
       try {
-        await fetch(`${API_BASE_URL}/api/bookings/${id}/status`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status: 'Approved' })
-        });
-      } catch (err) { }
-
-      let phone = String(booking.phone || booking.whatsapp || '082127663876').replace(/^0/, '62').replace(/[^0-9]/g, '');
-      const rawMsg = getApprovedWaMessage(booking);
-      
-      window.open("https://api.whatsapp.com/send?phone=" + phone + "&text=" + encodeURIComponent(rawMsg), '_blank');
+        const res=await adminFetch(API_BASE_URL+'/api/bookings/'+id+'/check',{method:'POST'});
+        const data=await res.json();
+        alert(res.ok?'Status pesanan '+data.status:data.message);
+        await fetchBookings();
+      } catch { alert('Pemeriksaan pembayaran gagal.'); }
     }
-
+    async function handleApproveBooking(id) {
+      if(confirm('Pembayaran manual sudah diterima penuh? Tiket akan diterbitkan untuk pesanan baru.')) await updateBookingStatusItem(id,'Approved');
+    }
     function getWaFormattedMessage(b) {
-      const totalFormatted = Number(b.totalPrice || b.total_biaya || 0).toLocaleString('id-ID');
-      const noteText = b.catatan || b.notes || 'Tidak ada';
-
-      return `🌱 Halo Admin Adventure Travel Indonesia!
-
-Saya ingin mengonfirmasi pesanan tiket/trip saya yang baru saja dibuat melalui website. Berikut adalah detail pemesanannya:
-
-🗺 *DETAIL PEMESANAN*
-• ID Booking: ${b.id || b._id}
-• Nama Pemesan: ${b.customerName || b.nama_pemesan || '-'}
-• Email: ${b.email || '-'}
-• No. WhatsApp: ${b.phone || b.whatsapp || '-'}
-
-🎒 *DETAIL DESTINASI TRIP*
-• Paket Wisata: ${b.destinationName || b.destinasi || '-'}
-• Tgl Berangkat: ${b.travelDate || b.tgl_berangkat || '-'}
-• Jumlah Peserta: ${b.participants || 1} Orang
-💵 Total Biaya: Rp${totalFormatted}
-• Catatan Khusus: ${noteText}
-
-Mohon bantuan untuk proses verifikasi dan petunjuk pembayaran/pemberangkatan selanjutnya ya, Min. Terima kasih! ✨`;
+      const name = b.customerName || b.nama_pemesan || 'Pelanggan';
+      const approved = b.status === 'Approved';
+      const cancelled = b.status === 'Cancelled';
+      const date = b.travelDate || b.tgl_berangkat;
+      const when = /^\d{4}-\d{2}-\d{2}$/.test(date)
+        ? new Date(date + 'T12:00:00').toLocaleDateString('id-ID', {dateStyle:'long'}) : date || '-';
+      const intro = cancelled ? 'Kami ingin menginformasikan bahwa pesanan berikut telah dibatalkan.'
+        : approved ? 'Pesanan Kakak sudah kami setujui. Mohon periksa kembali rincian perjalanan berikut sebelum keberangkatan.'
+        : 'Kami sudah menerima pesanan Kakak. Mohon periksa rincian berikut agar kami bisa melanjutkan proses pemesanan.';
+      const reply = cancelled ? 'Jika Kakak tidak mengajukan pembatalan atau ingin memilih jadwal lain, silakan balas pesan ini.'
+        : 'Jika semua data sudah benar, balas *SUDAH SESUAI*. Jika ada yang perlu diperbaiki, tuliskan koreksinya di chat ini, ya.';
+      return [
+        '🌱 Halo Kak ' + name + '! Kami dari tim *Adventure Travel Indonesia*.',
+        '', intro, '',
+        '🗺️ *DETAIL PEMESANAN*',
+        '• ID Booking: ' + (b.id || b._id),
+        '• Nama Pemesan: ' + name,
+        '• Email: ' + (b.email || '-'),
+        '• No. WhatsApp: ' + (b.phone || b.whatsapp || '-'),
+        '• Status: ' + (cancelled ? 'Dibatalkan' : approved ? 'Disetujui' : 'Menunggu konfirmasi'),
+        '', '🎒 *DETAIL DESTINASI TRIP*',
+        '• Paket Wisata: ' + (b.destinationName || b.destinasi || '-'),
+        '• Tanggal Berangkat: ' + when,
+        '• Jumlah Peserta: ' + b.participants + ' orang',
+        '💵 Total Biaya: Rp' + Number(b.totalPrice || b.total_biaya || 0).toLocaleString('id-ID'),
+        '• Catatan Khusus: ' + (b.notes || b.catatan || 'Tidak ada'),
+        '', reply, '', 'Terima kasih, Kak ' + name + '! ✨'
+      ].join('\n');
     }
 
     function handleShowDetail(id) {
@@ -1053,46 +1029,47 @@ Mohon bantuan untuk proses verifikasi dan petunjuk pembayaran/pemberangkatan sel
         statusBadge.className = 'badge bg-warning text-dark px-3 py-2 fs-6';
       }
 
+      document.getElementById('waAlternative')?.remove();
       document.getElementById('btnModalWa').onclick = function() {
-        let phone = String(b.phone || b.whatsapp || '082127663876').replace(/^0/, '62').replace(/[^0-9]/g, '');
-        const rawMsg = getWaFormattedMessage(b);
-        window.open("https://api.whatsapp.com/send?phone=" + phone + "&text=" + encodeURIComponent(rawMsg), '_blank');
+        const phone = String(b.phone || b.whatsapp || '').replace(/\D/g, '').replace(/^0/, '62').replace(/^8/, '628');
+        if (!/^[1-9]\d{7,14}$/.test(phone)) return alert('Periksa nomor WhatsApp pelanggan terlebih dahulu.');
+        openTicketChat(getWaFormattedMessage(b), this, phone);
       };
 
       new bootstrap.Modal(document.getElementById('detailModal')).show();
     }
 
     async function updateBookingStatusItem(id, newStatus) {
-      let b = getBookingById(id);
-      if (b) {
-        b.status = newStatus;
-        renderAdminBookingsTable();
-      }
+      if (newStatus === 'Cancelled' && !confirm('Batalkan pesanan ini dan kembalikan kursi ke kuota tersedia?')) return;
 
       try {
-        const res = await fetch(`${API_BASE_URL}/api/bookings/${id}/status`, {
+        const res = await adminFetch(`${API_BASE_URL}/api/bookings/${id}/status`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ status: newStatus })
         });
-        if (res.ok) {
+        if (!res.ok) alert((await res.json()).message); else {
           fetchBookings();
         }
       } catch (err) {
-        console.error('Error updating booking status:', err);
+        alert('Status belum terkonfirmasi. Muat ulang data pesanan.');
       }
     }
 
     async function deleteBookingItem(id) {
-      if (!confirm('Hapus pemesanan ini secara permanen dari Database Server?')) return;
+      const booking = getBookingById(id);
+      if (booking?.status !== 'Cancelled') return alert('Hanya pesanan yang sudah dibatalkan yang dapat dihapus.');
+      if (!confirm('Hapus permanen pesanan ' + booking.customerName + ' untuk ' + booking.destinationName + ' pada ' + booking.travelDate + '?')) return;
 
       try {
-        const res = await fetch(`${API_BASE_URL}/api/bookings/${id}`, { method: 'DELETE' });
+        const res = await adminFetch(`${API_BASE_URL}/api/bookings/${id}`, { method: 'DELETE' });
         if (res.ok) {
           alert('Pemesanan berhasil dihapus!');
           fetchBookings();
         } else {
-          alert('Gagal menghapus pemesanan dari Database Server.');
+          const data = await res.json().catch(() => ({}));
+          alert(data.message || 'Pesanan belum terhapus. Periksa koneksi dan sesi login.');
+          await fetchBookings();
         }
       } catch (err) {
         console.error('Error deleting booking:', err);
@@ -1103,7 +1080,7 @@ Mohon bantuan untuk proses verifikasi dan petunjuk pembayaran/pemberangkatan sel
     function handleAdminLogout() {
       if (confirm('Apakah Anda yakin ingin keluar dari Admin Panel?')) {
         sessionStorage.clear();
-        localStorage.removeItem('adminToken');
+        localStorage.removeItem('adventure_token'); localStorage.removeItem('adventure_user'); localStorage.removeItem('adminToken');
         localStorage.removeItem('adminLoggedIn');
         localStorage.removeItem('isAdminLoggedIn');
         window.location.href = 'login.html';

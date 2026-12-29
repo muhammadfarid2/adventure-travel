@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/responsive.css">
   <link rel="stylesheet" href="css/animation.css">
+  <script src="js/api-config.js"></script>
 </head>
 <body>
 
@@ -136,7 +137,7 @@
 
       let items = window.dummyGallery || [];
       try {
-        const res = await fetch('/api/gallery');
+        const res = await fetch(window.API_BASE_URL+'/api/gallery');
         if (res.ok) {
           const apiItems = await res.json();
           if (apiItems.length > 0) items = apiItems;

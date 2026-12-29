@@ -43,6 +43,7 @@
       background: var(--accent) !important;
     }
   </style>
+  <script src="js/api-config.js"></script>
 </head>
 <body style="background: linear-gradient(rgba(7, 62, 39, 0.8), rgba(11, 93, 59, 0.85)), url('https://images.unsplash.com/photo-1506744038136-46273834b3fb?q=80&w=1600') center/cover fixed; min-height: 100vh; display: flex; flex-direction: column;">
 
@@ -198,7 +199,7 @@
       const invalidMsg = "Email atau kata sandi yang Anda masukkan salah. Silakan periksa kembali!";
 
       try {
-        const response = await fetch('/api/auth/login', {
+        const response = await fetch(window.API_BASE_URL+'/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, password })
@@ -210,12 +211,12 @@
           setLoggedInUser(data.user, data.token);
           alert(`Selamat Datang, ${data.user.name}! Login Berhasil.`);
 
-          if (data.user.role === 'admin' || data.user.role === 'ADMIN' || data.user.email === 'admin@adventuretravel.id') {
+          if (data.user.role === 'admin' || data.user.role === 'ADMIN') {
             sessionStorage.setItem('isAdminLoggedIn', 'true');
             sessionStorage.setItem('adminLoggedIn', 'true');
             window.location.href = 'admin.html';
           } else {
-            window.location.href = 'index.html';
+            returnToBooking();
           }
           return;
         } else {
@@ -225,34 +226,16 @@
           return;
         }
       } catch (err) {
-        console.log('Backend offline, checking client storage fallback.', err);
-      }
-
-      // Offline / Local Storage Fallback Validation
-      if (email.toLowerCase() === 'admin@adventuretravel.id' && password === 'admin123') {
-        const adminUser = { id: 'admin1', name: 'Administrator Adventure', email: 'admin@adventuretravel.id', role: 'admin', phone: '089517846680' };
-        setLoggedInUser(adminUser, 'mock_token_admin');
-        sessionStorage.setItem('isAdminLoggedIn', 'true');
-        sessionStorage.setItem('adminLoggedIn', 'true');
-        alert(`Login Admin Berhasil! Selamat datang, ${adminUser.name}.`);
-        window.location.href = 'admin.html';
-        return;
-      }
-
-      let registeredUsers = JSON.parse(localStorage.getItem('adventure_registered_users') || '[]');
-      let user = registeredUsers.find(u => u.email.toLowerCase() === email.toLowerCase());
-
-      if (user && (user.password === password || !user.password)) {
-        setLoggedInUser(user, 'mock_user_token');
-        alert(`Login Berhasil! Selamat Datang, ${user.name}.`);
-        window.location.href = 'index.html';
-      } else {
-        alert(invalidMsg);
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = originalText;
+        alert('Server login tidak tersedia.');
+        submitBtn.disabled=false;
+        submitBtn.innerHTML=originalText;
       }
     }
-
+    function returnToBooking(){
+      const query=sessionStorage.bookingReturn;
+      sessionStorage.removeItem('bookingReturn');
+      location.assign(query==null?'index.html':'booking.html'+query);
+    }
     // User Register Logic
     async function handleUserRegister(e) {
       e.preventDefault();
@@ -269,7 +252,7 @@
       const newUserObj = { id: 'u_' + Date.now(), name, email, phone, role: 'user' };
 
       try {
-        const response = await fetch('/api/auth/register', {
+        const response = await fetch(window.API_BASE_URL+'/api/auth/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name, email, phone, password })
@@ -287,7 +270,7 @@
 
           setLoggedInUser(data.user, data.token);
           alert(`Pendaftaran Berhasil! Selamat Datang, ${data.user.name}. Akun Anda telah aktif.`);
-          window.location.href = 'index.html';
+          returnToBooking();
           return;
         } else {
           alert(data.message || 'Pendaftaran gagal. Silakan coba lagi.');
@@ -296,24 +279,10 @@
           return;
         }
       } catch (err) {
-        console.log('Backend offline, using client registration fallback.', err);
+        alert('Server pendaftaran tidak tersedia.');
+        submitBtn.disabled=false;
+        submitBtn.innerHTML=originalText;
       }
-
-      // Standalone Registration Fallback
-      let registered = JSON.parse(localStorage.getItem('adventure_registered_users') || '[]');
-      if (registered.some(u => u.email.toLowerCase() === email.toLowerCase())) {
-        alert('Email sudah terdaftar. Silakan gunakan email lain atau login!');
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = originalText;
-        return;
-      }
-
-      registered.push({ ...newUserObj, password });
-      localStorage.setItem('adventure_registered_users', JSON.stringify(registered));
-
-      setLoggedInUser(newUserObj, 'mock_reg_token');
-      alert(`Pendaftaran Akun Baru Berhasil! Selamat Datang, ${name}. Akun Anda telah aktif.`);
-      window.location.href = 'index.html';
     }
   </script>
 

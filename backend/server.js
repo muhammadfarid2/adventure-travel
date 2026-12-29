@@ -61,7 +61,9 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Static Uploads & Static Frontend files
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
-app.use(express.static(path.join(__dirname, '../')));
+app.use('/css',express.static(path.join(__dirname,'../css')));
+app.use('/js',express.static(path.join(__dirname,'../js')));
+app.get(/^\/[a-z]+\.html$/, (req,res)=>res.sendFile(path.join(__dirname,'..',req.path)));
 
 // REST API Routes
 app.use('/api/auth', authRoutes);
@@ -81,7 +83,7 @@ app.get('*', (req, res) => {
 });
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
+app.listen(PORT, process.env.LOCAL_SQLITE === 'true' ? '127.0.0.1' : undefined, () => {
   console.log(`\n==================================================`);
   console.log(` ADVENTURE TRAVEL POSTGRESQL SERVER RUNNING! `);
   console.log(` Port        : ${PORT}`);

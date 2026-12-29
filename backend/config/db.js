@@ -49,7 +49,13 @@ if (process.env.DB_SSL === 'false' || isRailwayInternal) {
   };
 }
 
-if (postgresUrl) {
+if (process.env.LOCAL_SQLITE === 'true') {
+  sequelize = new Sequelize({
+    dialect: 'sqlite',
+    storage: require('path').join(__dirname, '../data/database.sqlite'),
+    logging: false
+  });
+} else if (postgresUrl) {
   console.log('[Database Config]: Initializing PostgreSQL via connection URL...');
   sequelize = new Sequelize(postgresUrl, {
     dialect: 'postgres',

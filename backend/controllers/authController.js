@@ -9,6 +9,9 @@ const register = async (req, res) => {
       return res.status(400).json({ message: 'Nama, Email, dan Password wajib diisi.' });
     }
 
+    if (email.trim().toLowerCase() === 'admin@adventuretravel.id' || /[<>]/.test(name + email + (phone || ''))) {
+      return res.status(400).json({message:'Data pendaftaran tidak valid.'});
+    }
     const existingUser = await User.findOne({ where: { email: email.toLowerCase() } });
     if (existingUser) {
       return res.status(400).json({ message: 'Email sudah terdaftar.' });
@@ -27,7 +30,7 @@ const register = async (req, res) => {
 
     const token = jwt.sign(
       { id: user.id, role: user.role, email: user.email, name: user.name },
-      process.env.JWT_SECRET || 'adventure_travel_secret_key_2026_id',
+      process.env.JWT_SECRET,
       { expiresIn: '7d' }
     );
 
@@ -50,37 +53,7 @@ const login = async (req, res) => {
 
     const cleanEmail = email.trim().toLowerCase();
 
-    // 1. Guaranteed Admin Login Fallback
-    if (cleanEmail === 'admin@adventuretravel.id' && password === 'admin123') {
-      let adminUser = null;
-      try {
-        adminUser = await User.findOne({ where: { email: cleanEmail } });
-      } catch (dbErr) {
-        console.warn('DB query notice during admin auth, utilizing default admin profile.');
-      }
-
-      const adminProfile = {
-        id: adminUser ? adminUser.id : 'admin_default',
-        name: adminUser ? adminUser.name : 'Administrator Adventure',
-        email: cleanEmail,
-        phone: adminUser ? adminUser.phone : '089517846680',
-        role: 'admin'
-      };
-
-      const token = jwt.sign(
-        { id: adminProfile.id, role: adminProfile.role, email: adminProfile.email, name: adminProfile.name },
-        process.env.JWT_SECRET || 'adventure_travel_secret_key_2026_id',
-        { expiresIn: '7d' }
-      );
-
-      return res.json({
-        message: 'Login Admin Berhasil',
-        token,
-        user: adminProfile
-      });
-    }
-
-    // 2. Normal User Login with DB Exception Guard
+    // Normal User Login with DB Exception Guard
     let user;
     try {
       user = await User.findOne({ where: { email: cleanEmail } });
@@ -100,7 +73,7 @@ const login = async (req, res) => {
 
     const token = jwt.sign(
       { id: user.id, role: user.role, email: user.email, name: user.name },
-      process.env.JWT_SECRET || 'adventure_travel_secret_key_2026_id',
+      process.env.JWT_SECRET,
       { expiresIn: '7d' }
     );
 

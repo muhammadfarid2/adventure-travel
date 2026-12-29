@@ -31,9 +31,9 @@ const seedPostgreSQLDatabase = async (options = { force: false }) => {
     // 1. Always Ensure Default Admin User Exists
     const adminEmail = 'admin@adventuretravel.id';
     let adminUser = await User.findOne({ where: { email: adminEmail } });
-    if (!adminUser) {
+    if (!adminUser && process.env.ADMIN_PASSWORD) {
       const salt = await bcrypt.genSalt(10);
-      const adminPassword = await bcrypt.hash('admin123', salt);
+      const adminPassword = await bcrypt.hash(process.env.ADMIN_PASSWORD, salt);
       await User.create({
         name: 'Administrator Adventure',
         email: adminEmail,
@@ -42,26 +42,15 @@ const seedPostgreSQLDatabase = async (options = { force: false }) => {
         role: 'admin'
       });
       console.log(`[PostgreSQL Seed] Created Default Admin User (${adminEmail}).`);
-    } else {
+    } else if (adminUser && process.env.ADMIN_PASSWORD && !(await bcrypt.compare(process.env.ADMIN_PASSWORD,adminUser.password))) {
       const salt = await bcrypt.genSalt(10);
-      adminUser.password = await bcrypt.hash('admin123', salt);
+      adminUser.password = await bcrypt.hash(process.env.ADMIN_PASSWORD, salt);
       adminUser.role = 'admin';
       await adminUser.save();
       console.log(`[PostgreSQL Seed] Reset/Verified Admin User (${adminEmail}).`);
     }
 
-    // Ensure initial bookings exist if table is empty
-    const existingBookingsCount = await Booking.count();
-    if (existingBookingsCount === 0) {
-      const bromoDest = (await Destination.findOne({ where: { name: 'Gunung Bromo' } })) || { id: 'dest_1' };
-      const komodoDest = (await Destination.findOne({ where: { name: 'Pulau Komodo' } })) || { id: 'dest_2' };
-      await Booking.bulkCreate([
-        { customerName: "Budi Santoso", email: "budi@gmail.com", phone: "081298765432", destinationId: String(bromoDest.id), destinationName: "Gunung Bromo", travelDate: "2026-08-15", participants: 2, totalPrice: 1700000, status: "Approved", notes: "Minta guide ramah" },
-        { customerName: "Siti Rahma", email: "siti@gmail.com", phone: "081311223344", destinationId: String(komodoDest.id), destinationName: "Pulau Komodo", travelDate: "2026-08-20", participants: 1, totalPrice: 3850000, status: "Pending", notes: "Kabin atas" }
-      ]);
-      console.log('[PostgreSQL Seed] Seeded Initial Bookings because table was empty.');
-    }
-
+    const existingDestinations = await Destination.count();
     if (existingDestinations > 0 && !options.force) {
       console.log('[PostgreSQL Seed] Database already contains destination data. Auto-seed verified.');
       return;
@@ -135,19 +124,7 @@ const seedPostgreSQLDatabase = async (options = { force: false }) => {
     const seededGallery = await Gallery.bulkCreate(galleryItems);
     console.log(`[PostgreSQL Seed] Seeded ${seededGallery.length} Gallery items.`);
 
-    // 4. Initial Bookings (2 Initial Bookings)
-    const bromoDest = seededDests.find(d => d.name === 'Gunung Bromo') || seededDests[0];
-    const komodoDest = seededDests.find(d => d.name === 'Pulau Komodo') || seededDests[1];
-
-    const initialBookings = [
-      { customerName: "Budi Santoso", email: "budi@gmail.com", phone: "081298765432", destinationId: bromoDest ? String(bromoDest.id) : "dest_1", destinationName: "Gunung Bromo", travelDate: "2026-08-15", participants: 2, totalPrice: 1700000, status: "Approved", notes: "Minta guide ramah" },
-      { customerName: "Siti Rahma", email: "siti@gmail.com", phone: "081311223344", destinationId: komodoDest ? String(komodoDest.id) : "dest_2", destinationName: "Pulau Komodo", travelDate: "2026-08-20", participants: 1, totalPrice: 3850000, status: "Pending", notes: "Kabin atas" }
-    ];
-
-    const seededBookings = await Booking.bulkCreate(initialBookings);
-    console.log(`[PostgreSQL Seed] Seeded ${seededBookings.length} Initial Bookings.`);
-
-    // 5. Initial Reviews
+    // Initial Reviews
     const initialReviews = [
       { name: 'Budi Santoso', photo: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=200', rating: 5, comment: 'Pengalaman mendaki Gunung Bromo luar biasa! Guide sangat profesional dan ramah.', destinationName: 'Gunung Bromo' },
       { name: 'Siti Rahma', photo: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?q=80&w=200', rating: 5, comment: 'Sailing Pulau Komodo sangat berkesan. Pemandangan Pulau Padar luar biasa indah.', destinationName: 'Pulau Komodo' },
@@ -160,8 +137,6 @@ const seedPostgreSQLDatabase = async (options = { force: false }) => {
     console.log('\n==================================================');
     console.log(' POSTGRESQL DATABASE SEEDING COMPLETED SUCCESS! ');
     console.log(' Admin Email   : admin@adventuretravel.id');
-    console.log(' Admin Password: admin123');
-    console.log(' User Password : user123');
     console.log('==================================================\n');
 
     if (require.main === module) {
